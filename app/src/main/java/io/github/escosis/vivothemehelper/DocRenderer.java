@@ -11,11 +11,11 @@ import java.util.regex.Pattern;
 
 /** Small Markdown subset. Only generated inline tags reach Android's styled-text parser. */
 final class DocRenderer {
-    private static final Pattern HEADING = Pattern.compile("(#{1,2})[ \\t]+(.+)");
+    private static final Pattern HEADING = Pattern.compile("(#{1,3})[ \\t]+(.+)");
     private static final Pattern LIST = Pattern.compile("([-+*]|\\d{1,9}[.)])[ \\t]+(.+)");
     private static final String REQUIRED = "（必看）";
     private static final Pattern INLINE = Pattern.compile(
-            "\\\\([\\\\`*_\\[\\]()!])|(?<!`)(`+)(?!`)(.+?)(?<!`)\\2(?!`)"
+            "\\\\([\\\\`*_\\[\\]()!<>])|(?<!`)(`+)(?!`)(.+?)(?<!`)\\2(?!`)"
             + "|(!?)\\[([^\\[\\]]+)\\]\\(([^\\s()]+)\\)"
             + "|(?<!\\*)\\*\\*([^*]+)\\*\\*(?!\\*)|(?<!\\w)__([^_]+)__(?!\\w)"
             + "|(?<!\\*)\\*([^*]+)\\*(?!\\*)|(?<!\\w)_([^_]+)_(?!\\w)");
@@ -28,7 +28,7 @@ final class DocRenderer {
 
         Block(int heading, String marker, String text) {
             this.heading = heading;
-            this.important = heading == 2 && text.endsWith(REQUIRED);
+            this.important = heading >= 2 && text.endsWith(REQUIRED);
             this.marker = marker;
             StringBuilder out = new StringBuilder();
             inline(out, important ? text.substring(0, text.length() - REQUIRED.length()).trim() : text, true);

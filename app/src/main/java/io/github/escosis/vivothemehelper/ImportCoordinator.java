@@ -107,7 +107,7 @@ final class ImportCoordinator {
         try {
             final AtomicBoolean handedOff = new AtomicBoolean();
             NativeDialogs.HostDialog dialog = NativeDialogs.dialog(activity).title("导出当前资源")
-                    .message("先创建只读内容快照，再由系统文件选择器决定保存位置；不直接覆盖公共下载目录。")
+                    .message("先复制一份待导出资源，再调用系统文件选择器选择要保存的位置。")
                     .positive("继续", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface dialog, int which) {
                             ImportFragment fragment = new ImportFragment();

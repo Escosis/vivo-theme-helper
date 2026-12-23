@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
         LinearLayout section = content;
         for (int i = first; i < blocks.size(); i++) {
             DocRenderer.Block block = blocks.get(i);
-            if (block.heading == 2) section = addCard(content, block.important);
+            if (block.heading >= 2) section = addCard(content, block.important);
             addBlock(section, block);
         }
         setContentView(scroll);
@@ -190,18 +190,12 @@ public final class MainActivity extends Activity {
         else next.setMarginStart(dp(8));
         actions.addView(check, next);
 
-        TextView status = readingView(14);
-        status.setTextColor(getColor(R.color.launcher_muted));
-        status.setPadding(0, dp(10), 0, 0);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        status.setVisibility(View.GONE);
-        card.addView(status);
         check.setOnClickListener(view -> {
-            int count = ModuleInfo.DEX_NAMES.length;
+            final int count = ModuleInfo.DEX_NAMES.length;
+            if (!check.isEnabled()) return;
             check.setEnabled(false);
             check.setAlpha(0.65f);
-            status.setText(getString(R.string.launcher_checking_host, count));
-            status.setVisibility(View.VISIBLE);
+            Toast.makeText(this, getString(R.string.launcher_checking_host, count), Toast.LENGTH_SHORT).show();
             new Thread(() -> {
                 String result;
                 try {
@@ -214,9 +208,9 @@ public final class MainActivity extends Activity {
                 final String answer = result;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        status.setText(answer);
                         check.setEnabled(true);
                         check.setAlpha(1f);
+                        Toast.makeText(MainActivity.this, answer, Toast.LENGTH_LONG).show();
                     }
                 });
             }, "VivoTheme24-Verify").start();

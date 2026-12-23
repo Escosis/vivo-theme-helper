@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -192,19 +193,24 @@ final class NativeValues {
         values.put("preview", previews.toString());
     }
 
-    /** Check actual provider columns before file publication; errors must not become pruning. */
-    void requireProviderProtocol(int type, ContentValues values) throws Exception {
+    /**
+     * Required columns stay mandatory; a column this provider build does not expose is dropped instead of
+     * failing the whole import.
+     */
+    void reconcileProviderProtocol(int type, ContentValues values) throws Exception {
         Set<String> columns = new HashSet<>();
         try (Cursor cursor = api.context.getContentResolver().query(api.dbUri(type), null,
                 "1=0", null, null)) {
-            if (cursor == null) throw new IOException("资源数据库未返回 schema 查询结果");
+            if (cursor == null) throw new IOException("应用没有返回数据表结构");
             columns.addAll(Arrays.asList(cursor.getColumnNames()));
         }
         for (String required : Arrays.asList("uid", "resId", "filename", "name", "state", "type", "edition"))
-            if (!columns.contains(required) || !values.containsKey(required))
-                throw new IOException("宿主数据库缺少必需列：" + required);
-        for (String field : values.keySet())
-            if (!columns.contains(field)) throw new IOException("宿主数据库列协议不匹配：" + field);
+            if (!columns.contains(required)) throw new IOException("应用的数据表结构不受支持：" + required);
+        for (String field : new ArrayList<>(values.keySet()))
+            if (!columns.contains(field)) {
+                values.remove(field);
+                ModuleLog.log("应用的数据表没有这一列，已跳过：type=" + type + ", column=" + field);
+            }
     }
 
     boolean isOverseas() throws Exception {

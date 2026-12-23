@@ -66,10 +66,8 @@ final class HostApi {
     }
 
     Object parse(File file, int type) throws Exception {
-        try (KeylessSupport.LocalParsePermit permit = KeylessSupport.allowLocalParse(file, type)) {
-            return invoke(parse, parser(), file.getAbsolutePath(), type,
-                    false, true, false, false, false);
-        }
+        return invoke(parse, parser(), file.getAbsolutePath(), type,
+                false, true, false, false, false);
     }
 
     Object parseBasic(File file, int type, boolean inner, boolean flag) throws Exception {

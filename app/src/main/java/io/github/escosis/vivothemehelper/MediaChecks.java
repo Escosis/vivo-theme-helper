@@ -106,8 +106,7 @@ final class MediaChecks {
     }
 
     private static BitmapFactory.Options bounds(File input) throws IOException {
-        if (!input.isFile() || input.length() == 0 || input.length() > ArchiveIO.MAX_IMAGE_BYTES)
-            throw new IOException("图片为空或超过 64 MiB 上限");
+        if (!input.isFile() || input.length() == 0) throw new IOException("图片为空");
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(input.getAbsolutePath(), options);
@@ -211,8 +210,7 @@ final class MediaChecks {
             if (!image.compress(Bitmap.CompressFormat.JPEG, 92, stream)) throw new IOException("JPEG 压缩失败");
             stream.flush();
             stream.getFD().sync();
-            if (output.length() <= 0 || output.length() > ArchiveIO.MAX_IMAGE_BYTES)
-                throw new IOException("JPEG 输出大小无效");
+            if (output.length() <= 0) throw new IOException("JPEG 输出大小无效");
             done = true;
         } finally {
             if (!done) Files.deleteIfExists(output.toPath());

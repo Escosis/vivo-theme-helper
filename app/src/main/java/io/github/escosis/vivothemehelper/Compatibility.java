@@ -12,15 +12,17 @@ import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Exact version and bound DEX hashes, fail closed. Cached only for the same APK stat/central-directory identity. */
+/** Descriptive only: never blocks installation, every feature still binds its own exact ABI. */
 final class Compatibility {
     private Compatibility() {}
 
+    /** Empty when the exact bound build is detected, otherwise a short human description. Never fatal. */
     static String verify(Context context, boolean allowCache) throws Exception {
         PackageInfo info = context.getPackageManager().getPackageInfo(ModuleInfo.TARGET_PACKAGE, 0);
         if (!ModuleInfo.TARGET_VERSION.equals(info.versionName) || info.getLongVersionCode() != ModuleInfo.TARGET_CODE)
-            return "仅适配 " + ModuleInfo.TARGET_VERSION + " / " + ModuleInfo.TARGET_CODE
-                    + "，当前为 " + info.versionName + " / " + info.getLongVersionCode();
+            return "宿主 " + info.versionName + " / " + info.getLongVersionCode()
+                    + " 不在绑定表（" + ModuleInfo.TARGET_VERSION + " / " + ModuleInfo.TARGET_CODE
+                    + "）内，按各功能方法签名单独探测";
         if (info.applicationInfo == null || info.applicationInfo.sourceDir == null)
             return "无法定位 vivo主题安装包";
         File apk = new File(info.applicationInfo.sourceDir);
@@ -33,39 +35,29 @@ final class Compatibility {
         return failure;
     }
 
+    /** Cache key only: never a verdict. A differing dex simply produces a different key. */
     static String directoryIdentity(File apk) throws Exception {
         StringBuilder result = new StringBuilder(apk.getCanonicalPath())
                 .append(':').append(apk.length()).append(':').append(apk.lastModified());
         try (ZipFile zip = new ZipFile(apk)) {
-            int count = 0;
-            Enumeration<? extends ZipEntry> all = zip.entries();
-            while (all.hasMoreElements()) {
-                ZipEntry entry = all.nextElement();
-                if (isDex(entry.getName())) count++;
-            }
-            if (count != ModuleInfo.DEX_NAMES.length) throw new IllegalStateException("目标 dex 数量不匹配");
-            for (int i = 0; i < ModuleInfo.DEX_NAMES.length; i++) {
-                ZipEntry entry = zip.getEntry(ModuleInfo.DEX_NAMES[i]);
-                if (entry == null || entry.getSize() != ModuleInfo.DEX_SIZES[i]
-                        || entry.getCrc() != ModuleInfo.DEX_CRCS[i])
-                    throw new IllegalStateException("目标 dex 结构/CRC 不匹配：" + ModuleInfo.DEX_NAMES[i]);
-                result.append(':').append(entry.getName()).append(':').append(entry.getSize()).append(':').append(entry.getCrc());
+            for (String name : ModuleInfo.DEX_NAMES) {
+                ZipEntry entry = zip.getEntry(name);
+                if (entry != null) result.append(':').append(entry.getName()).append(':')
+                        .append(entry.getSize()).append(':').append(entry.getCrc());
             }
         }
         return hex(MessageDigest.getInstance("SHA-256").digest(result.toString().getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Empty for the exact bound build; a description otherwise. Callers must not treat it as a gate. */
     static String verifyArchive(File apk) throws Exception {
         try (ZipFile zip = new ZipFile(apk)) {
-            int count = 0;
-            Enumeration<? extends ZipEntry> all = zip.entries();
-            while (all.hasMoreElements()) if (isDex(all.nextElement().getName())) count++;
-            if (count != ModuleInfo.DEX_NAMES.length) return "dex 数量不同，已拒绝安装 Hook";
             byte[] buffer = new byte[65536];
             for (int i = 0; i < ModuleInfo.DEX_NAMES.length; i++) {
                 ZipEntry entry = zip.getEntry(ModuleInfo.DEX_NAMES[i]);
-                if (entry == null || entry.getSize() != ModuleInfo.DEX_SIZES[i])
-                    return "dex 文件/长度不同：" + ModuleInfo.DEX_NAMES[i];
+                if (entry == null) return "缺少 " + ModuleInfo.DEX_NAMES[i] + "（按各功能方法签名单独探测）";
+                if (entry.getSize() != ModuleInfo.DEX_SIZES[i])
+                    return ModuleInfo.DEX_NAMES[i] + " 长度与绑定表不同（按各功能方法签名单独探测）";
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 long read = 0;
                 try (InputStream input = zip.getInputStream(entry)) {
@@ -73,12 +65,12 @@ final class Compatibility {
                     while ((n = input.read(buffer)) != -1) {
                         if (n == 0) continue;
                         read += n;
-                        if (read > ModuleInfo.DEX_SIZES[i]) return "dex 长度超出绑定值";
+                        if (read > ModuleInfo.DEX_SIZES[i]) return ModuleInfo.DEX_NAMES[i] + " 长度超出绑定值";
                         digest.update(buffer, 0, n);
                     }
                 }
                 if (read != ModuleInfo.DEX_SIZES[i] || !ModuleInfo.DEX_SHA256[i].equals(hex(digest.digest())))
-                    return "dex SHA-256 不同：" + ModuleInfo.DEX_NAMES[i] + "，已拒绝安装 Hook";
+                    return ModuleInfo.DEX_NAMES[i] + " 哈希与绑定表不同（按各功能方法签名单独探测）";
             }
         }
         return "";

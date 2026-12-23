@@ -67,7 +67,7 @@ public final class ImportFragment extends Fragment {
     @Override public void onResume() {
         super.onResume();
         if ("interrupted".equals(state)) {
-            String message = "上次工作已随进程结束；不会自动重复提交。请先检查资源是否已入库，再重新选择。";
+            String message = "上次操作已中断，模块不会自动重复提交。请先确认资源是否已存在于本地，然后重新选择。";
             if (getArguments() != null && getArguments().getBoolean("documentSelected", false))
                 message += "\n导出位置可能已有完整或不完整文档，请检查所选位置。";
             fail(message, null);
@@ -110,17 +110,16 @@ public final class ImportFragment extends Fragment {
                     Bundle args = getArguments();
                     int type = args.getInt("type");
                     File source = new File(args.getString("source", "")).getCanonicalFile();
-                    File allowed = new File(ImportCoordinator.api().savePath(type)).getCanonicalFile();
-                    if (!source.isFile() || !source.canRead() || !UiHooks.isInside(allowed, source))
-                        throw new IllegalArgumentException("只能导出当前用户主题保存目录内的单个资源");
+                    if (!source.isFile() || !source.canRead())
+                        throw new IllegalArgumentException("当前资源没有可读的单个文件，无法导出");
                     long size = source.length(), modified = source.lastModified();
-                    if (size <= 0 || size > 1024L * 1024 * 1024) throw new IllegalArgumentException("资源为空或超过1GiB导出上限");
+                    if (size <= 0) throw new IllegalArgumentException("资源为空");
                     final File folder = new File(context.getCacheDir(), "dsh_v24_export_" + UUID.randomUUID());
                     if (!folder.mkdir()) throw new IllegalStateException("无法创建导出缓存");
                     UiHooks.onUi(new Runnable() { @Override public void run() { getArguments().putString("snapshotRoot", folder.getAbsolutePath()); } });
                     File snapshot = new File(folder, "snapshot.bin");
                     try (InputStream input = new FileInputStream(source); FileOutputStream output = new FileOutputStream(snapshot)) {
-                        copy(input, output, 1024L * 1024 * 1024);
+                        copy(input, output);
                         output.getFD().sync();
                     }
                     if (source.length() != size || source.lastModified() != modified || snapshot.length() != size)
@@ -240,9 +239,9 @@ public final class ImportFragment extends Fragment {
         final Decision gate = decision;
         if (gate == null || decisionDialog != null || !isResumed() || !ImportCoordinator.usable(getActivity())) return;
         try {
-            decisionDialog = NativeDialogs.dialog(getActivity()).title("资源ID已存在")
+            decisionDialog = NativeDialogs.dialog(getActivity()).title("资源 ID 已存在")
                     .message(gate.message).owner(getActivity())
-                    .positive("生成新ID导入", new DialogInterface.OnClickListener() {
+                    .positive("生成新资源 ID 导入", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface dialog, int which) { gate.answer(true); decisionDialog = null; }
                     }).negative("取消", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface dialog, int which) { gate.answer(false); decisionDialog = null; }
@@ -385,13 +384,11 @@ public final class ImportFragment extends Fragment {
             }
         } catch (Throwable failure) { ModuleLog.error("快照边界检查/清理失败，不删除其它文件", failure); }
     }
-    private void copy(InputStream input, OutputStream output, long limit) throws Exception {
-        byte[] buffer = new byte[65536]; long total = 0; int n;
+    private void copy(InputStream input, OutputStream output) throws Exception {
+        byte[] buffer = new byte[65536]; int n;
         while ((n = input.read(buffer)) != -1) {
             checkCancel();
             if (n == 0) continue;
-            total += n;
-            if (total > limit) throw new IllegalArgumentException("文件超过允许上限");
             output.write(buffer, 0, n);
         }
     }

@@ -10,8 +10,8 @@ android {
         applicationId = 'io.github.escosis.vivothemehelper'
         minSdk = 28
         targetSdk = 36
-        versionCode = 24028001
-        versionName = '24.2.8.0-r1'
+        versionCode = 24028002
+        versionName = '24.2.8.0-r2'
     }
 
     compileOptions {

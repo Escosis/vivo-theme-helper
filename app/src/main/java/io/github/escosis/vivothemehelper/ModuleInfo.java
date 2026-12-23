@@ -6,7 +6,7 @@ public final class ModuleInfo {
     public static final String TARGET_PACKAGE = "com.bbk.theme";
     public static final String TARGET_VERSION = "24.2.8.0";
     public static final long TARGET_CODE = 100024280L;
-    public static final String RELEASE = "24.2.8.0-r1";
+    public static final String RELEASE = "24.2.8.0-r2";
     public static final String MODULE_PACKAGE = "io.github.escosis.vivothemehelper";
     public static final String LOG_TAG = "VivoTheme24";
     public static final String IMPORT_TAG = "io.github.escosis.vivothemehelper.import";

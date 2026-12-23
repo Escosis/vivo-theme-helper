@@ -32,25 +32,28 @@ public final class HookInit implements IXposedHookLoadPackage {
                 if (!ModuleInfo.TARGET_PACKAGE.equals(context.getPackageName())) return;
                 if (!attached.compareAndSet(false, true)) return;
                 try {
-                    String mismatch = Compatibility.verify(context, true);
-                    if (mismatch.length() != 0) {
-                        ModuleLog.log("拒绝安装 Hook：" + mismatch);
-                        notice(context, mismatch);
-                        return;
+                    // The host version and dex hashes are a diagnostic, never a gate: every feature below binds
+                    // its own exact ABI and declines on its own. A neighbouring 24.2.8.x build keeps working;
+                    // a method that really moved is dropped by its own hook registration.
+                    try {
+                        String status = Compatibility.verify(context, true);
+                        if (status.length() != 0) ModuleLog.log("宿主未在精确绑定表内，按各功能签名单独探测：" + status);
+                    } catch (Throwable diagnostic) {
+                        ModuleLog.error("宿主诊断不可用（不影响安装）", diagnostic);
                     }
                     HostApi api = new HostApi(context, lp.classLoader);
                     NativeDialogs.bind(api);
                     ModuleLog.log("accepted " + ModuleInfo.RELEASE + ", process=" + lp.processName);
                     installCore(api);
-                    boolean keyless = KeylessSupport.install(api);
+                    boolean grant = ParserGrant.install(api);
+                    boolean downloadFix = DownloadFix.install(api);
                     // PL_2 parity: these are precise client decisions, not fabricated server responses or cryptographic keys.
                     installBoolean(api, "com.bbk.theme.pay.payment.f", "themeHasPayed", true,
                             Context.class, String.class, int.class);
                     installBoolean(api, "com.bbk.theme.rich.payment.entry.GetAuthorizeEntry", "authorizeSuccess", true);
-                    boolean downloads = keyless && DownloadCompat.install(api);
-                    ModuleLog.log("PL_2客户端判断已启用；受限完整空key下载链注册=" + downloads);
+                    ModuleLog.log("PL_2客户端判断已启用；解析放宽=" + grant + "，下载修复=" + downloadFix);
                     boolean mainProcess = lp.appInfo != null && lp.processName.equals(lp.appInfo.processName);
-                    if (mainProcess) UiHooks.install(api, keyless);
+                    if (mainProcess) UiHooks.install(api);
                     ModuleLog.log("feature registration finished (not a runtime import/apply test)");
                 } catch (Throwable error) {
                     ModuleLog.error("模块初始化失败，未接管该进程", error);
@@ -98,15 +101,15 @@ public final class HookInit implements IXposedHookLoadPackage {
                     try {
                         Object item = param.args[0];
                         if (api.integer(item, "getCategory") != 1 || !api.bool(item, "getFlagDownload")) return;
-                        String style = api.text(item, "getThemeStyle");
-                        if (style.length() != 0 && !"whole".equals(style)) return; // preserve newer non-whole styles
+                        // 20.5.8.1 semantics: every style the host did not already accept as "whole" gets the
+                        // ZIP vivo fallback. Do not narrow this to empty-style or "whole" rows, and do not
+                        // require a non-zero entry size: the old patch only asked whether the entry exists.
                         String path = api.text(item, "getFilePath");
                         if (path.length() == 0) return;
                         File file = new File(path);
                         if (!file.isFile()) return;
                         try (ZipFile zip = new ZipFile(file)) {
-                            ZipEntry core = zip.getEntry("vivo");
-                            if (core != null && !core.isDirectory() && core.getSize() > 0) param.setResult(true);
+                            if (zip.getEntry("vivo") != null) param.setResult(true);
                         }
                     } catch (Throwable error) { ModuleLog.error("整主题兜底失败，保留原结果", error); }
                 }

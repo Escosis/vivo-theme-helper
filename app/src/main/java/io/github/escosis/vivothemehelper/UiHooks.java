@@ -37,14 +37,13 @@ final class UiHooks {
     private static final WeakHashMap<Object, Boolean> RESIZE_LISTENERS = new WeakHashMap<Object, Boolean>();
     private UiHooks() {}
 
-    static void install(final HostApi api, boolean keylessReady) {
+    static void install(final HostApi api) {
         NativeDialogs.bind(api);
         if (!ImportCoordinator.install(api)) {
             ModuleLog.log("原生Fragment恢复/结果路由未安装；不提供导入/导出按钮");
             return;
         }
-        if (!keylessReady) ModuleLog.log("缺key兼容未安装：导入可能仅能使用有真实key的包/原图");
-        installOffline(api);
+       installOffline(api);
         try {
             final Class<?> widget = api.clazz(ONLINE_WIDGET);
             installOwnedClick(api, widget);
@@ -480,11 +479,14 @@ final class UiHooks {
                         int type = api.integer(item, "getCategory");
                         if (!ModuleInfo.hasType(type)) { toast(context, "该资源类型暂不支持导出"); return; }
                         File source = new File(api.text(item, "getPath"));
-                        File root = new File(api.savePath(type)).getCanonicalFile();
                         File actual = source.getCanonicalFile();
-                        if (!actual.isFile() || !actual.canRead() || !isInside(root, actual)) {
-                            toast(context, "请先下载资源；仅导出当前用户主题保存目录内的单个文件"); return;
+                        if (!actual.isFile() || !actual.canRead()) {
+                            toast(context, "当前资源没有可读的单个文件，无法导出。"); return;
                         }
+                        try {
+                            if (!isInside(new File(api.savePath(type)).getCanonicalFile(), actual))
+                                ModuleLog.log("导出源不在应用保存根内，按旧版语义继续。");
+                        } catch (Throwable ignored) { /* 路径比较仅用于日志。 */ }
                         Activity activity = activity(context);
                         if (activity == null) { toast(context, "无法找到当前窗口"); return; }
                         // Preserve r1's safe source-root rule and parent-owned SAF snapshot/export.

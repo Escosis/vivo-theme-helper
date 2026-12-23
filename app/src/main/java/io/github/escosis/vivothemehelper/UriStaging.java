@@ -15,10 +15,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 /** Bounded URI staging on the caller worker. No document name is used as a filesystem path. */
 final class UriStaging {
@@ -32,68 +28,50 @@ final class UriStaging {
     }
 
     static Result copy(Context context, Uri uri, File output, Progress progress,
-                       ArchiveIO.Checkpoint operation) throws IOException {
+                       ArchiveIO.Checkpoint check) throws IOException {
         String scheme = uri.getScheme();
         if (!"content".equals(scheme) && !"file".equals(scheme))
             throw new IOException("只支持用户选择的 content/file URI");
-        ArchiveIO.Deadline deadline = new ArchiveIO.Deadline(180, TimeUnit.SECONDS);
         CancellationSignal cancellation = new CancellationSignal();
-        ScheduledExecutorService watch = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, "v24-import-uri-deadline");
-            thread.setDaemon(true);
-            return thread;
-        });
-        ScheduledFuture<?> deadlineTask = watch.scheduleWithFixedDelay(() -> {
-            if (deadline.cancelled() || deadline.expired()) cancellation.cancel();
-        }, 100, 100, TimeUnit.MILLISECONDS);
-        ArchiveIO.Checkpoint check = () -> { operation.check(); deadline.check(); };
-        try {
-            check.check();
-            String name = uri.getLastPathSegment();
-            long advertised = -1;
-            try (Cursor cursor = context.getContentResolver().query(uri,
-                    new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
-                    null, null, null, cancellation)) {
-                if (cursor != null && cursor.moveToFirst()) {
-                    int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                    if (column >= 0 && !cursor.isNull(column)) name = cursor.getString(column);
-                    column = cursor.getColumnIndex(OpenableColumns.SIZE);
-                    if (column >= 0 && !cursor.isNull(column)) advertised = cursor.getLong(column);
-                }
-            } catch (RuntimeException metadataFailure) {
-                check.check();
-                // Optional URI metadata is not a DB reference query; actual bytes remain bounded.
-                ModuleLog.error("Document metadata not available", metadataFailure);
+        check.check();
+        String name = uri.getLastPathSegment();
+        long advertised = -1;
+        try (Cursor cursor = context.getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
+                null, null, null, cancellation)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0 && !cursor.isNull(column)) name = cursor.getString(column);
+                column = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (column >= 0 && !cursor.isNull(column)) advertised = cursor.getLong(column);
             }
-            if (advertised > ArchiveIO.MAX_INPUT_BYTES) throw new IOException("所选文件超过 512 MiB 上限");
-            if (name != null && name.length() > 256) name = name.substring(0, 256);
+        } catch (RuntimeException metadataFailure) {
             check.check();
-            // CancellationSignal covers provider open/query. A malicious provider may ignore its
-            // Binder cancellation; no claim is made to forcibly terminate an uncooperative Binder.
-            try (AssetFileDescriptor source = context.getContentResolver().openAssetFileDescriptor(uri, "r", cancellation)) {
-                if (source == null) throw new IOException("文件提供器没有返回可读文件描述符");
-                long declared = source.getDeclaredLength();
-                if (declared > ArchiveIO.MAX_INPUT_BYTES) throw new IOException("输入文件描述符超过大小上限");
+            // Optional URI metadata is not a DB reference query; actual bytes are copied below.
+            ModuleLog.error("Document metadata not available", metadataFailure);
+        }
+        if (name != null && name.length() > 256) name = name.substring(0, 256);
+        check.check();
+        // A provider may ignore Binder cancellation; nothing here claims to force it to stop.
+        try (AssetFileDescriptor source = context.getContentResolver().openAssetFileDescriptor(uri, "r", cancellation)) {
+            if (source == null) throw new IOException("文件提供器没有返回可读文件描述符");
+            long declared = source.getDeclaredLength();
+            check.check();
+            if (!output.createNewFile()) throw new IOException("URI 缓存目标已存在");
+            try (FileOutputStream out = new FileOutputStream(output)) {
+                long copied = readDescriptor(source, out, declared, check, progress);
+                if (copied == 0) throw new IOException("所选文件为空");
+                out.flush();
+                out.getFD().sync();
                 check.check();
-                if (!output.createNewFile()) throw new IOException("URI 缓存目标已存在");
-                try (FileOutputStream out = new FileOutputStream(output)) {
-                    long copied = readDescriptor(source, out, declared, check, progress);
-                    if (copied == 0) throw new IOException("所选文件为空");
-                    out.flush();
-                    out.getFD().sync();
-                    check.check();
-                    return new Result(name == null ? "本地资源" : name, copied);
-                }
-            } catch (ErrnoException failure) {
-                check.check();
-                throw new IOException("无法安全读取文件描述符", failure);
-            } catch (RuntimeException failure) {
-                check.check();
-                throw new IOException("文件提供器无法打开所选 URI", failure);
+                return new Result(name == null ? "本地资源" : name, copied);
             }
-        } finally {
-            deadlineTask.cancel(true);
-            watch.shutdownNow();
+        } catch (ErrnoException failure) {
+            check.check();
+            throw new IOException("无法安全读取文件描述符", failure);
+        } catch (RuntimeException failure) {
+            check.check();
+            throw new IOException("文件提供器无法打开所选 URI", failure);
         }
     }
 
@@ -139,7 +117,6 @@ final class UriStaging {
                     throw unavailable;
                 }
                 if (n == 0) break;
-                if (n > ArchiveIO.MAX_INPUT_BYTES - total) throw new IOException("输入实际字节超过 512 MiB 上限");
                 output.write(buffer, 0, n);
                 total += n;
                 if (total >= nextProgress) {

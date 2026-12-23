@@ -29,14 +29,12 @@ final class FontPreviews {
         if (!ArchiveIO.hasVivoFontTrailer(font)) return font;
         long before = font.length();
         // Native u7.a decodes two 512-byte blocks and removes a twelve-byte trailer.
-        if (before < 1036 || before > ArchiveIO.MAX_FONT_BYTES)
-            throw new IOException("宿主加密字体长度不符合有界的双512字节块格式");
+        if (before < 1036) throw new IOException("加密字体长度不符合双 512 字节块格式。");
         if (api == null || api.context.getCacheDir() == null
-                || !MissingKeyProbe.isFileUnderRoot(font, api.context.getCacheDir())
                 || !directory.getCanonicalFile().equals(font.getParentFile().getCanonicalFile()))
-            throw new IOException("仅可在本次宿主缓存副本上解密字体");
+            throw new IOException("仅可在本次缓存副本上解密字体。");
         File plain = ArchiveIO.createExclusive(directory, "decoded-font-" + UUID.randomUUID() + ".ttf");
-        ArchiveIO.copyToOwnedFile(font, plain, ArchiveIO.MAX_FONT_BYTES, check);
+        ArchiveIO.copyToOwnedFile(font, plain, check);
         if (plain.length() != before) throw new IOException("加密字体缓存副本长度发生变化");
         Class<?> owner = api.clazz("u7.a");
         Method decode = HostApi.exact(owner, "decrypt", String.class, String.class);
@@ -46,7 +44,7 @@ final class FontPreviews {
         Object status = HostApi.invoke(decode, decoder, plain.getAbsolutePath(), plain.getAbsolutePath());
         check.check();
         if (!Integer.valueOf(0).equals(status) || !plain.isFile() || plain.length() != before - 12)
-            throw new IOException("宿主加密字体解密失败（返回值=" + status + "），未修改用户原文件");
+            throw new IOException("加密字体解密失败（返回值=" + status + "），用户原文件未被修改。");
         ArchiveIO.validateTrueType(plain, check);
         return plain; // Caller must still use the real Android Typeface engine; no DEFAULT success.
     }
@@ -57,7 +55,7 @@ final class FontPreviews {
         try {
             Typeface result = new Typeface.Builder(font).build();
             if (result == null || result == Typeface.DEFAULT)
-                throw new IOException("Android 字体引擎无法加载此 TTF（拒绝系统默认字体兜底）");
+                throw new IOException("系统字体引擎无法加载该 TTF（不接受默认字体兜底）。");
             // Exercise shaping without allocating a large bitmap. Some fonts only cover Latin;
             // platform fallback for absent glyphs is not represented as complete font coverage.
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -65,10 +63,10 @@ final class FontPreviews {
             paint.setTextSize(32);
             float width = paint.measureText("Aa 0123");
             if (!(width > 0) || Float.isInfinite(width) || Float.isNaN(width))
-                throw new IOException("TTF 字形度量无效");
+                throw new IOException("TTF 字形度量无效。");
             return result;
         } catch (RuntimeException error) {
-            throw new IOException("Android 字体引擎拒绝了此 TTF", error);
+            throw new IOException("系统字体引擎拒绝了该 TTF。", error);
         }
     }
 
