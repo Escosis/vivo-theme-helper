@@ -18,7 +18,7 @@ import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
-/** 24.2.8.0 only. Exact ABI, isolated feature registration and no pretend server authorization. */
+/** 24.3.5.0 only. Exact ABI, isolated feature registration and no pretend server authorization. */
 public final class HookInit implements IXposedHookLoadPackage {
     private final AtomicBoolean attached = new AtomicBoolean();
 
@@ -33,7 +33,7 @@ public final class HookInit implements IXposedHookLoadPackage {
                 if (!attached.compareAndSet(false, true)) return;
                 try {
                     // The host version and dex hashes are a diagnostic, never a gate: every feature below binds
-                    // its own exact ABI and declines on its own. A neighbouring 24.2.8.x build keeps working;
+                    // its own exact ABI and declines on its own. A neighbouring 24.3.5.x build keeps working;
                     // a method that really moved is dropped by its own hook registration.
                     try {
                         String status = Compatibility.verify(context, true);
@@ -66,15 +66,15 @@ public final class HookInit implements IXposedHookLoadPackage {
         installBoolean(api, "com.bbk.theme.task.MemberInformationQuery$MemberData", "isActivated", true);
         installBoolean(api, "com.bbk.theme.task.MemberInformationQuery$MemberData", "isValid", true);
         installBoolean(api, "com.bbk.theme.utils.ThemeUtils", "isTryuseRes", false, String.class);
-        installBoolean(api, "c5.a", "showSplashIfNeed", true);
+        installBoolean(api, "g7.a", "showSplashIfNeed", true);
         try {
-            Method method = HostApi.exact(api.clazz("c5.a"), "showVivoAdView",
+            Method method = HostApi.exact(api.clazz("g7.a"), "showVivoAdView",
                     api.clazz("com.bbk.theme.splash.SplashInfo"), boolean.class);
             requireConcrete(method, void.class);
             XposedBridge.hookMethod(method, new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) { param.setResult(null); }
             });
-            ModuleLog.log("before skip b5.a#showVivoAdView");
+            ModuleLog.log("before skip g7.a#showVivoAdView");
         } catch (Throwable error) { ModuleLog.error("开屏SDK入口未安装", error); }
         installWholeTheme(api);
         installUpdate(api);

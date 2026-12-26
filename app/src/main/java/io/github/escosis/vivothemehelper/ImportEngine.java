@@ -481,7 +481,7 @@ public final class ImportEngine {
 
     private String nativeWallpaperName(Ids ids) throws Exception {
         String expected = ArchiveIO.wallpaperName(ids.packageId, ids.resId);
-        Object actual = api.callStatic("x4.e", "u", new Class<?>[]{String.class, String.class}, ids.packageId, ids.resId);
+        Object actual = api.callStatic("b7.h", "u", new Class<?>[]{String.class, String.class}, ids.packageId, ids.resId);
         if (!expected.equals(actual)) throw new IOException("图片命名规则不匹配。");
         return expected;
     }

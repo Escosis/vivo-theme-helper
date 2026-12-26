@@ -27,12 +27,12 @@ final class DownloadFix {
 
     static synchronized boolean install(final HostApi api) {
         try {
-            final Class<?> extrasClass = api.clazz("de.a");
-            final Class<?> resultClass = api.clazz("de.b");
-            final Class<?> keyClass = api.clazz("com.bbk.theme.rich.payment.utils.j0");
-            final Method addKey = HostApi.exact(keyClass, "addKeyToZip", boolean.class,
+            final Class<?> extrasClass = api.clazz("ig.a");
+            final Class<?> resultClass = api.clazz("ig.b");
+            final Class<?> keyClass = api.clazz("com.bbk.theme.rich.payment.utils.k0");
+            final Method addKey = HostApi.exact(keyClass, "addKeyToZip",
                     android.content.Context.class, String.class, int.class, String.class, int.class);
-            final Method json = HostApi.exact(keyClass, "getAuthorizeJson", String.class,
+            final Method json = HostApi.exact(keyClass, "getAuthorizeJson",
                     android.content.Context.class, String.class, int.class, int.class);
             XposedBridge.hookMethod(json, new XC_MethodHook() {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
@@ -53,7 +53,7 @@ final class DownloadFix {
                     ModuleLog.log("download key write declined natively with empty rule; parser still decides");
                 }
             });
-            final Method rename = HostApi.exact(api.clazz("com.bbk.theme.utils.i2"), "e", void.class,
+            final Method rename = HostApi.exact(api.clazz("com.bbk.theme.utils.m2"), "e", void.class,
                     resultClass, extrasClass, api.itemClass);
             final Field path = field(resultClass, "f", String.class);
             final Field title = field(extrasClass, "b", String.class);

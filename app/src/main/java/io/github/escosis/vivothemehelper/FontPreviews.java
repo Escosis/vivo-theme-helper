@@ -28,7 +28,7 @@ final class FontPreviews {
         check.check();
         if (!ArchiveIO.hasVivoFontTrailer(font)) return font;
         long before = font.length();
-        // Native u7.a decodes two 512-byte blocks and removes a twelve-byte trailer.
+        // Native x9.a decodes two 512-byte blocks and removes a twelve-byte trailer.
         if (before < 1036) throw new IOException("加密字体长度不符合双 512 字节块格式。");
         if (api == null || api.context.getCacheDir() == null
                 || !directory.getCanonicalFile().equals(font.getParentFile().getCanonicalFile()))
@@ -36,7 +36,7 @@ final class FontPreviews {
         File plain = ArchiveIO.createExclusive(directory, "decoded-font-" + UUID.randomUUID() + ".ttf");
         ArchiveIO.copyToOwnedFile(font, plain, check);
         if (plain.length() != before) throw new IOException("加密字体缓存副本长度发生变化");
-        Class<?> owner = api.clazz("u7.a");
+        Class<?> owner = api.clazz("x9.a");
         Method decode = HostApi.exact(owner, "decrypt", String.class, String.class);
         if (Modifier.isStatic(decode.getModifiers()) || decode.getReturnType() != int.class)
             throw new NoSuchMethodException("Native font decrypt(String,String) must be instance int");

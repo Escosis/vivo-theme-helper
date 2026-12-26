@@ -48,13 +48,13 @@ final class NativeValues {
         if (type == 4 && api.bool(item, "isAiFont")) text(values, "openid", item, "getTaskId");
         if (gate("isResCharge", type)) {
             String price = nullableText(item, "getPrice");
-            int amount = staticInt("com.bbk.theme.utils.y7", "parseInt",
+            int amount = staticInt("com.bbk.theme.utils.e8", "parseInt",
                     new Class<?>[]{String.class}, price);
-            boolean minusOne = staticBool("ee.n", "numAEqualsNumB",
+            boolean minusOne = staticBool("jg.o", "numAEqualsNumB",
                     new Class<?>[]{String.class, String.class}, price, "-1");
             String account = "";
             if (!minusOne) {
-                Object raw = api.callStatic("fb.a", "getAccountInfo", new Class<?>[]{String.class}, "openid");
+                Object raw = api.callStatic("id.a", "getAccountInfo", new Class<?>[]{String.class}, "openid");
                 account = raw == null ? null : requireString(raw, "current openid");
             }
             values.put("price", amount);
@@ -102,7 +102,7 @@ final class NativeValues {
             text(values, "widget_engine_version", item, "getEngineVersion");
             Object list = object(item, "getWidgetExtraList");
             if (list != null && !(list instanceof List)) throw new NoSuchMethodException("WidgetExtra list ABI");
-            String json = requireString(api.callStatic("com.bbk.theme.utils.j5", "getJsonFromWidgetExtraList",
+            String json = requireString(api.callStatic("com.bbk.theme.utils.o5", "getJsonFromWidgetExtraList",
                     new Class<?>[]{List.class}, list), "widgetExtra JSON");
             if (list != null && !((List<?>) list).isEmpty()) {
                 if (json.isEmpty()) throw new IOException("原生组件附加信息序列化失败");
@@ -170,7 +170,7 @@ final class NativeValues {
         text(values, "extra_4", item, "getOneShotExtraStr");
         int support = api.integer(item, "getSupportApplyType");
         Class<?> serviceClass = api.clazz("com.bbk.individualize.service.WallpaperOperateService");
-        Object service = api.callStatic("i5.a", "getService", new Class<?>[]{Class.class}, serviceClass);
+        Object service = api.callStatic("l7.a", "getService", new Class<?>[]{Class.class}, serviceClass);
         if (service != null) {
             Method method = HostApi.exact(serviceClass, "getSupportApplyType",
                     int.class, int.class, int.class, String.class, String.class);

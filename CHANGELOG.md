@@ -2,6 +2,18 @@
 
 本文按版本由新到旧记录源码变更。
 
+## 24.3.5.0-r1
+
+### 适配
+
+- 绑定宿主 vivo主题 `24.3.5.0` / `100024350`，诊断表更新为 8 个 DEX 的长度、CRC 与 SHA-256。
+- 按 24.3.5.0 重新定位混淆类：解析器 `com.bbk.theme.utils.vg`、存储与保存根 `com.bbk.theme.utils.jc`、下载授权工具 `com.bbk.theme.rich.payment.utils.k0`、下载元数据 `ig.a` / `ig.b`、下载改名 `com.bbk.theme.utils.m2#e`、开屏 `g7.a`、事件总线 `j50.d`、条目监听 `kb.f`、服务查找 `l7.a`。
+- 工具调用同步迁移：Toast `vj`、组件附加信息 `o5`、账号 `id.a`、整数解析 `e8`、价格比较 `jg.o`、字体解密 `x9.a`、壁纸命名 `b7.h`。
+- `addKeyToZip` 与 `getAuthorizeJson` 改用 24.3.5.0 实际的 5 / 4 参数签名。
+- 资源 ID 重新映射：本地条目布局、标题 / 红点、导入导出图标与颜色，以及加载对话框的三个无障碍 ID（分组容器改为 `progress_bar_layout`）。
+- 在线本地导入网格的宿主字段改用 `LocalFragment.g1`；预览页导出按钮改为从 `M1` 分享图标定位 `share_ll` 容器。
+- 本地 / 在线注入、导出预览与下载修复均按各自精确 ABI 独立安装，未命中的功能只记日志。
+
 ## 24.2.8.0-r2
 
 ### 修复
