@@ -12,8 +12,8 @@ import java.lang.reflect.Modifier;
 
 /** Exact target ABI. No boolean/name-only overload selection and no fail-open DB query. */
 final class HostApi {
-    static final String PARSER_CLASS = "com.bbk.theme.utils.lg";
-    static final String STORAGE_CLASS = "com.bbk.theme.utils.dc";
+    static final String PARSER_CLASS = "com.bbk.theme.utils.vg";
+    static final String STORAGE_CLASS = "com.bbk.theme.utils.jc";
     final ClassLoader loader;
     final Context context;
     final Class<?> itemClass;
@@ -157,7 +157,7 @@ final class HostApi {
         requireItem(item);
         Class<?> eventClass = clazz("com.bbk.theme.eventbus.ResChangedEventMessage");
         Object event = eventClass.getConstructor(int.class, itemClass).newInstance(8, item);
-        Class<?> busClass = clazz("e30.d");
+        Class<?> busClass = clazz("j50.d");
         Object bus = invoke(exact(busClass, "b"), null);
         if (bus == null) throw new IllegalStateException("Event bus unavailable");
         invoke(exact(busClass, "f", Object.class), bus, event);

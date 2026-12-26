@@ -15,9 +15,9 @@ import java.lang.reflect.Modifier;
 final class NativeDialogs {
     private static final String TOOLS = "com.bbk.theme.os.app.VDialogToolUtils";
     private static final Class<?>[] NONE = new Class<?>[0];
-    private static final int LOADING_DESCRIPTION_ID = 0x7f0a02d6;
-    private static final int LOADING_PROGRESS_ID = 0x7f0a02d7;
-    private static final int LOADING_GROUP_ID = 0x7f0a0a71;
+    private static final int LOADING_DESCRIPTION_ID = 0x7f0a02e4;
+    private static final int LOADING_PROGRESS_ID = 0x7f0a02e5;
+    private static final int LOADING_GROUP_ID = 0x7f0a0a8e;
     private static volatile HostApi host;
 
     private NativeDialogs() {}
@@ -54,7 +54,7 @@ final class NativeDialogs {
                     return;
                 }
                 try {
-                    api.callStatic("com.bbk.theme.utils.mj", "showToast",
+                    api.callStatic("com.bbk.theme.utils.vj", "showToast",
                             new Class<?>[]{Context.class, String.class}, context, text);
                 } catch (Throwable error) {
                     ModuleLog.error("宿主 mj.showToast 不可用：" + text, error);

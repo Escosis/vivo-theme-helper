@@ -69,7 +69,7 @@ final class UiHooks {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
                     if (param.hasThrowable()) return;
                     try {
-                        Object layout = HookInit.findField(param.thisObject.getClass(), "W0").get(param.thisObject);
+                        Object layout = HookInit.findField(param.thisObject.getClass(), "g1").get(param.thisObject);
                         if (layout != null) injectOnline(api, layout);
                     } catch (Throwable error) { ModuleLog.error("在线入口补充注入失败", error); }
                 }
@@ -105,7 +105,7 @@ final class UiHooks {
                         Context context = (Context) HookInit.findField(layoutClass, "q").get(param.thisObject);
                         // Old merged Runnable's LocalDownloadLayout branch performs ONLY List.add(DTO).
                         // Do not alter the unrelated native s names array or replace its adapter/init class.
-                        values.add(importDto(api, context, 0x7f060b87));
+                        values.add(importDto(api, context, ModuleInfo.OFFLINE_TITLE_COLOR_ID));
                     } catch (Throwable error) { ModuleLog.error("离线数据条目注入失败", error); }
                 }
             });
@@ -119,7 +119,7 @@ final class UiHooks {
             @Override protected void beforeHookedMethod(MethodHookParam param) {
                 try {
                     if (!isOurEntry(param.args[0])) return;
-                    // Consume only our name+[-1] DTO before handing off. The host's native h9.f
+                    // Consume only our name+[-1] DTO before handing off. The host's native kb.f
                     // still performs its own cell click/red-dot work; other DTOs are untouched.
                     param.setResult(null);
                     Context context = (Context) HookInit.findField(layoutClass, "q").get(param.thisObject);
@@ -188,7 +188,7 @@ final class UiHooks {
         // User correction: preserve the r1 IMPORT glyph, not the newly supplied EXPORT glyph.
         dtoSet(item, "setIcon", Drawable.class, context.getResources().getDrawable(ModuleInfo.IMPORT_ICON_ID));
         Class<?> service = api.clazz("com.bbk.theme.services.commercialize.SkinService");
-        Object skin = api.callStatic("i5.a", "getService", new Class<?>[]{Class.class}, service);
+        Object skin = api.callStatic("l7.a", "getService", new Class<?>[]{Class.class}, service);
         if (skin != null) dtoSet(item, "setTitleColor", int.class,
                 HostApi.invoke(HostApi.exact(service, "getColor", int.class), skin, titleColorId));
         // The old mod leaves the DTO's default color alone when the native SkinService is null.
@@ -237,7 +237,7 @@ final class UiHooks {
             click.setContentDescription(name);
             View dot = cell.findViewById(ModuleInfo.ITEM_DOT_ID);
             if (dot != null) dot.setVisibility(View.GONE);
-            Object nativeListener = api.clazz("h9.f").getConstructor(api.clazz(ONLINE_WIDGET), int.class)
+            Object nativeListener = api.clazz("kb.f").getConstructor(api.clazz(ONLINE_WIDGET), int.class)
                     .newInstance(object, index);
             click.setOnClickListener((View.OnClickListener) nativeListener);
             cell.setTag(ModuleInfo.IMPORT_TAG); // non-visual, idempotence; native click's tag stays name
@@ -260,7 +260,7 @@ final class UiHooks {
                 nativeRows.add(row);
             }
             // This is the native listener's actual array/index. Existing DTOs/listeners never
-            // change index or identity; native h9.f will read this new x[index] sentinel.
+            // change index or identity; native kb.f will read this new x[index] sentinel.
             names.add(LABEL);
             values.add(entry);
             first.setOrientation(LinearLayout.HORIZONTAL);
@@ -445,8 +445,11 @@ final class UiHooks {
 
     private static void injectExport(final HostApi api, Object preview) {
         try {
-            View share = (View) HookInit.findField(preview.getClass(), "v1").get(preview);
-            if (share == null || !(share.getParent() instanceof ViewGroup)) return;
+            // 24.3.5.0: M1 is the native share icon inside the share_ll AnimLinearLayout.
+            View shareIcon = (View) HookInit.findField(preview.getClass(), "M1").get(preview);
+            if (shareIcon == null || !(shareIcon.getParent() instanceof View)) return;
+            View share = (View) shareIcon.getParent();
+            if (!(share.getParent() instanceof ViewGroup)) return;
             ViewGroup parent = (ViewGroup) share.getParent();
             // Old code searched the share subtree by mistake. The actual common parent owns
             // this adjacent button, so repeated initView() cannot add duplicate export widgets.
@@ -456,8 +459,7 @@ final class UiHooks {
             final Context context = share.getContext();
             int iconSize = nativeDp(api, 24.0f);
             int labelTop = nativeDp(api, 4.0f);
-            ImageView shareIcon = (ImageView) HookInit.findField(preview.getClass(), "G1").get(preview);
-            ViewGroup.LayoutParams shareIconParams = shareIcon == null ? null : shareIcon.getLayoutParams();
+            ViewGroup.LayoutParams shareIconParams = shareIcon.getLayoutParams();
             int nativeTop = shareIconParams instanceof ViewGroup.MarginLayoutParams
                     ? ((ViewGroup.MarginLayoutParams) shareIconParams).topMargin : 0;
             int iconTop = exportIconTopMargin(nativeDp(api, 24.0f), nativeTop);
